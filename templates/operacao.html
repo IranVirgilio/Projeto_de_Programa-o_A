@@ -5,28 +5,48 @@
     {% if tipo == 'depositar' %}Realizar Depósito
     {% elif tipo == 'sacar' %}Realizar Saque
     {% elif tipo == 'transferir' %}Realizar Transferência
+    {% elif tipo == 'pix' %}Enviar Pix
+    {% elif tipo == 'cadastrar_pix' %}Cadastrar Chave Pix (Conta Corrente)
+    {% elif tipo == 'tarifa' %}Cobrar Tarifa Mensal (Conta Corrente)
+    {% elif tipo == 'rendimento' %}Aplicar Rendimento (Conta Poupança)
     {% endif %}
 </h2>
 
 <form method="POST">
     <div class="form-group">
         <label for="numero_origem">
-            {% if tipo == 'transferir' %}Número da Conta de Origem:{% else %}Número da Conta:{% endif %}
+            {% if tipo in ['transferir', 'pix'] %}Número da Conta de Origem:{% else %}Número da Conta:{% endif %}
         </label>
-        <input type="text" id="numero_origem" name="numero_origem" required>
+        <input type="text" id="numero_origem" name="numero_origem" placeholder="Ex: 10020-3" required>
     </div>
 
     {% if tipo == 'transferir' %}
     <div class="form-group">
         <label for="numero_destino">Número da Conta de Destino:</label>
-        <input type="text" id="numero_destino" name="numero_destino" required>
+        <input type="text" id="numero_destino" name="numero_destino" placeholder="Ex: 10021-4" required>
     </div>
     {% endif %}
 
+    {% if tipo == 'pix' %}
+    <div class="form-group">
+        <label for="chave_destino">Chave Pix de Destino:</label>
+        <input type="text" id="chave_destino" name="chave_destino" placeholder="CPF, e-mail, telefone ou chave aleatória" required>
+    </div>
+    {% endif %}
+
+    {% if tipo == 'cadastrar_pix' %}
+    <div class="form-group">
+        <label for="nova_chave">Nova Chave Pix:</label>
+        <input type="text" id="nova_chave" name="nova_chave" placeholder="Ex: CPF, e-mail, telefone ou chave aleatória" required>
+    </div>
+    {% endif %}
+
+    {% if tipo not in ['tarifa', 'rendimento', 'cadastrar_pix'] %}
     <div class="form-group">
         <label for="valor">Valor (R$):</label>
         <input type="text" id="valor" name="valor" placeholder="Ex: 150.00" required>
     </div>
+    {% endif %}
 
     <button type="submit" class="btn">Confirmar Operação</button>
 </form>

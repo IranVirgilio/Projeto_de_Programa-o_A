@@ -146,7 +146,7 @@ def operacao(tipo):
             flash("Conta de origem não encontrada!", "erro")
             return redirect(url_for("operacao", tipo=tipo))
 
-        if tipo not in ("tarifa", "rendimento") and not validar_numero_decimal(valor_texto):
+        if tipo not in ("tarifa", "rendimento", "cadastrar_pix") and not validar_numero_decimal(valor_texto):
             flash("Valor inválido!", "erro")
             return redirect(url_for("operacao", tipo=tipo))
 
@@ -182,6 +182,19 @@ def operacao(tipo):
                     flash(f"Pix de R$ {valor:.2f} enviado para {chave_destino}!", "sucesso")
             else:
                 flash("Apenas Conta Corrente pode enviar Pix.", "erro")
+                return redirect(url_for("operacao", tipo=tipo))
+
+        elif tipo == "cadastrar_pix":
+            nova_chave = request.form.get("nova_chave", "").strip()
+            if isinstance(conta_origem, ContaCorrente):
+                sucesso = conta_origem.cadastrar_chave_pix(nova_chave)
+                if sucesso:
+                    flash(f"Chave Pix '{nova_chave}' cadastrada na conta {conta_origem.numero}!", "sucesso")
+                else:
+                    flash("Chave Pix inválida ou já cadastrada no sistema.", "erro")
+                    return redirect(url_for("operacao", tipo=tipo))
+            else:
+                flash("Apenas Conta Corrente pode cadastrar chave Pix.", "erro")
                 return redirect(url_for("operacao", tipo=tipo))
 
         elif tipo == "tarifa":

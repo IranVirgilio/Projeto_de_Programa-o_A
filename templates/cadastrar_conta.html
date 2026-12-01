@@ -11,21 +11,51 @@
             {% endfor %}
         </select>
     </div>
+
     <div class="form-group">
         <label for="tipo">Tipo de Conta:</label>
-        <select id="tipo" name="tipo" required>
+        <select id="tipo" name="tipo" onchange="alternarCamposConta()" required>
             <option value="Corrente">Conta Corrente</option>
             <option value="Poupança">Conta Poupança</option>
         </select>
     </div>
+
     <div class="form-group">
         <label for="numero">Número da Conta:</label>
-        <input type="text" id="numero" name="numero" placeholder="Ex: 1001" required>
+        <input type="text" id="numero" name="numero" placeholder="Ex: 10025-8" required>
     </div>
+
     <div class="form-group">
         <label for="saldo">Saldo Inicial (R$):</label>
         <input type="text" id="saldo" name="saldo" placeholder="Ex: 500.00" required>
     </div>
+
+    <div id="campos-corrente">
+        <div class="form-group">
+            <label for="limite_cheque_especial">Limite Cheque Especial (R$):</label>
+            <input type="text" id="limite_cheque_especial" name="limite_cheque_especial" value="500.00">
+        </div>
+        <div class="form-group">
+            <label for="tarifa_mensal">Tarifa Mensal (R$):</label>
+            <input type="text" id="tarifa_mensal" name="tarifa_mensal" value="15.00">
+        </div>
+    </div>
+
+    <div id="campos-poupanca" style="display: none;">
+        <div class="form-group">
+            <label for="taxa_rendimento">Taxa de Rendimento (decimal — Ex: 0.005 = 0,5%):</label>
+            <input type="text" id="taxa_rendimento" name="taxa_rendimento" value="0.005">
+        </div>
+    </div>
+
     <button type="submit" class="btn">Criar Conta</button>
 </form>
+
+<script>
+function alternarCamposConta() {
+    const tipo = document.getElementById("tipo").value;
+    document.getElementById("campos-corrente").style.display = (tipo === "Corrente") ? "block" : "none";
+    document.getElementById("campos-poupanca").style.display = (tipo === "Poupança") ? "block" : "none";
+}
+</script>
 {% endblock %}
