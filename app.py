@@ -1,218 +1,231 @@
+import os
 from flask import Flask, render_template, request, redirect, url_for, flash
-from abc import ABC, abstractmethod
+from banco import (
+    Agencia,
+    Cliente,
+    Conta,
+    ContaCorrente,
+    ContaPoupanca,
+    carregar_dados_json,
+    salvar_dados_json,
+)
 
 app = Flask(__name__)
 app.secret_key = "chave_secreta_banco_poo"
 
-class Cliente:
-    def __init__(self, nome, cpf, salario, telefone):
-        self.nome = nome
-        self.cpf = cpf
-        self.salario = float(salario)
-        self.telefone = telefone
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+ARQUIVO_JSON = os.path.join(BASE_DIR, "dados_bancarios.json")
+
+# Carrega o JSON e mantém apenas a primeira agência como agência única do sistema
+agencias_carregadas = carregar_dados_json(ARQUIVO_JSON)
+agencia_unica: Agencia = (
+    agencias_carregadas[0]
+    if agencias_carregadas
+    else Agencia("0001", "Agência Central", "Centro")
+)
 
 
-class Conta(ABC):
-    def __init__(self, numero, saldo, cliente):
-        self.numero = numero
-        self._saldo = float(saldo) 
-        self._cliente = cliente  
-        self._historico_transacoes = []  
-
-        if self._saldo > 0:
-            self._historico_transacoes.append(f"Saldo inicial: +R$ {self._saldo:.2f}")
-
-    @property
-    def saldo(self):
-        return self._saldo
-        
-    @property
-    def cliente(self):
-        return self._cliente
-
-    def depositar(self, valor, registrar=True):
-        if valor > 0:
-            self._saldo += valor
-            if registrar:
-                self._historico_transacoes.append(f"Depósito: +R$ {valor:.2f}")
-            return True
-        return False
-
-    def sacar(self, valor, registrar=True):
-        if valor > 0 and self._saldo >= valor:
-            self._saldo -= valor
-            if registrar:
-                self._historico_transacoes.append(f"Saque: -R$ {valor:.2f}")
-            return True
-        return False
-
-    def transferir(self, conta_destino, valor):
-        if self.numero == conta_destino.numero:
-            return False
-        if self.sacar(valor, registrar=False):
-            conta_destino.depositar(valor, registrar=False)
-            self._historico_transacoes.append(
-                f"Transferência para Conta {conta_destino.numero}: -R$ {valor:.2f}"
-            )
-            conta_destino._historico_transacoes.append(
-                f"Transferência da Conta {self.numero}: +R$ {valor:.2f}"
-            )
-            return True
-        return False
-        
-    def exibir_historico_saldo(self):
-        return self._historico_transacoes
+# --- Funções auxiliares ---
 
 
-
-class ContaCorrente(Conta):
-    def __init__(self, numero, saldo, cliente, taxa_manutencao=15.0):
-        super().__init__(numero, saldo, cliente)
-        self.tipo = "Corrente"
-        self.taxa_manutencao = float(taxa_manutencao)
-
-    def descontar_taxa(self):
-        if self._saldo >= self.taxa_manutencao:
-            self._saldo -= self.taxa_manutencao
-            self._historico_transacoes.append(f"Taxa de Manutenção: -R$ {self.taxa_manutencao:.2f}")
-            return True
-        return False
+def buscar_conta_e_titular(numero_conta: str) -> tuple[Conta | None, Cliente | None]:
+    for cliente in agencia_unica.clientes:
+        conta = cliente.buscar_conta(numero_conta)
+        if conta is not None:
+            return conta, cliente
+    return None, None
 
 
-class ContaPoupanca(Conta):
-    def __init__(self, numero, saldo, cliente, taxa_rendimento=0.05):
-        super().__init__(numero, saldo, cliente)
-        self.tipo = "Poupança"
-        self.taxa_rendimento = float(taxa_rendimento)
-
-    def aplicar_rendimento(self):
-        rendimento = self._saldo * self.taxa_rendimento
-        self._saldo += rendimento
-        self._historico_transacoes.append(f"Rendimento Aplicado: +R$ {rendimento:.2f}")
-        return True
-
-
-class Agencia:
-    def __init__(self, nome, numero):
-        self.nome = nome
-        self.numero = numero
-        self.contas = []
-
-    def adicionar_conta(self, conta):
-        self.contas.append(conta)
-
-    def buscar_conta(self, numero):
-        for conta in self.contas:
-            if conta.numero == numero:
-                return conta
-        return None
-
-    def calcular_patrimonio_total(self):
-        return sum(conta.saldo for conta in self.contas)
-
-
-agencia_unica = Agencia("Agência Central POO", "001")
-clientes_cadastrados = []
-
-def buscar_cliente(cpf):
-    for cliente in clientes_cadastrados:
-        if cliente.cpf == cpf:
-            return cliente
-    return None
-
-def validar_numero_decimal(texto):
+def validar_numero_decimal(texto: str) -> bool:
     texto_limpo = texto.strip().replace(",", ".")
     return texto_limpo.replace(".", "", 1).isdigit()
 
 
+# --- Rotas ---
+
+
 @app.route("/")
 def index():
-    return render_template("index.html", agencia=agencia_unica, clientes=clientes_cadastrados)
+    return render_template(
+        "index.html",
+        agencia=agencia_unica,
+        clientes=agencia_unica.clientes,
+    )
+
 
 @app.route("/cadastrar_cliente", methods=["GET", "POST"])
 def cadastrar_cliente():
     if request.method == "POST":
-        nome, cpf = request.form["nome"].strip(), request.form["cpf"].strip()
-        salario, telefone = request.form["salario"].strip(), request.form["telefone"].strip()
+        nome = request.form.get("nome", "").strip()
+        cpf = request.form.get("cpf", "").strip()
+        telefone = request.form.get("telefone", "").strip()
+        email = request.form.get("email", "").strip()
 
-        if buscar_cliente(cpf):
+        if agencia_unica.buscar_cliente(cpf):
             flash("CPF já cadastrado!", "erro")
             return redirect(url_for("cadastrar_cliente"))
 
-        if not validar_numero_decimal(salario):
-            flash("Salário inválido!", "erro")
-            return redirect(url_for("cadastrar_cliente"))
+        novo_cliente = Cliente(nome=nome, cpf=cpf, telefone=telefone, email=email)
+        agencia_unica.adicionar_cliente(novo_cliente)
+        salvar_dados_json(ARQUIVO_JSON, [agencia_unica])
 
-        novo_cliente = Cliente(nome, cpf, float(salario.replace(",", ".")), telefone)
-        clientes_cadastrados.append(novo_cliente)
         flash(f"Cliente {nome} cadastrado com sucesso!", "sucesso")
         return redirect(url_for("index"))
 
     return render_template("cadastrar_cliente.html")
 
+
 @app.route("/cadastrar_conta", methods=["GET", "POST"])
 def cadastrar_conta():
-    if not clientes_cadastrados:
+    if not agencia_unica.clientes:
         flash("Cadastre um cliente primeiro!", "erro")
         return redirect(url_for("cadastrar_cliente"))
 
     if request.method == "POST":
-        numero, saldo = request.form["numero"].strip(), request.form["saldo"].strip()
-        tipo, cpf_cliente = request.form["cpf_cliente"], request.form["cpf_cliente"]
+        numero = request.form.get("numero", "").strip()
+        saldo_texto = request.form.get("saldo", "0").strip()
+        tipo = request.form.get("tipo", "").strip()
+        cpf_cliente = request.form.get("cpf_cliente", "").strip()
 
-        if agencia_unica.buscar_conta(int(numero)):
+        if not numero:
+            flash("Informe o número da conta!", "erro")
+            return redirect(url_for("cadastrar_conta"))
+
+        conta_existente, _ = buscar_conta_e_titular(numero)
+        if conta_existente:
             flash("Número de conta já existe!", "erro")
             return redirect(url_for("cadastrar_conta"))
 
-        cliente_encontrado = buscar_cliente(cpf_cliente)
-        saldo_float = float(saldo.replace(",", "."))
-        numero_int = int(numero)
+        if not validar_numero_decimal(saldo_texto):
+            flash("Saldo inicial inválido!", "erro")
+            return redirect(url_for("cadastrar_conta"))
 
-        if tipo == "Corrente":
-            nova_conta = ContaCorrente(numero_int, saldo_float, cliente_encontrado)
+        cliente_encontrado = agencia_unica.buscar_cliente(cpf_cliente)
+        if not cliente_encontrado:
+            flash("Cliente não encontrado!", "erro")
+            return redirect(url_for("cadastrar_conta"))
+
+        saldo_float = float(saldo_texto.replace(",", "."))
+
+        if tipo in ("Corrente", "ContaCorrente"):
+            limite_texto = request.form.get("limite_cheque_especial", "0").strip() or "0"
+            tarifa_texto = request.form.get("tarifa_mensal", "0").strip() or "0"
+            nova_conta = ContaCorrente(
+                numero=numero,
+                agencia=agencia_unica,
+                saldo=saldo_float,
+                limite_cheque_especial=float(limite_texto.replace(",", ".")),
+                tarifa_mensal=float(tarifa_texto.replace(",", ".")),
+            )
         else:
-            nova_conta = ContaPoupanca(numero_int, saldo_float, cliente_encontrado)
+            taxa_texto = request.form.get("taxa_rendimento", "0.005").strip() or "0.005"
+            nova_conta = ContaPoupanca(
+                numero=numero,
+                agencia=agencia_unica,
+                saldo=saldo_float,
+                taxa_rendimento=float(taxa_texto.replace(",", ".")),
+            )
 
-        agencia_unica.adicionar_conta(nova_conta)
-        flash(f"Conta {tipo} criada com sucesso!", "sucesso")
+        cliente_encontrado.adicionar_conta(nova_conta)
+        salvar_dados_json(ARQUIVO_JSON, [agencia_unica])
+
+        flash(f"Conta {numero} criada com sucesso para {cliente_encontrado.nome}!", "sucesso")
         return redirect(url_for("index"))
 
-    return render_template("cadastrar_conta.html", clientes=clientes_cadastrados)
+    return render_template("cadastrar_conta.html", clientes=agencia_unica.clientes)
+
 
 @app.route("/operacao/<tipo>", methods=["GET", "POST"])
 def operacao(tipo):
     if request.method == "POST":
-        numero_origem = request.form["numero_origem"].strip()
-        valor = float(request.form["valor"].strip().replace(",", "."))
-        conta_origem = agencia_unica.buscar_conta(int(numero_origem))
+        numero_origem = request.form.get("numero_origem", "").strip()
+        valor_texto = request.form.get("valor", "0").strip()
 
+        conta_origem, _ = buscar_conta_e_titular(numero_origem)
         if not conta_origem:
-            flash("Conta não encontrada!", "erro")
+            flash("Conta de origem não encontrada!", "erro")
             return redirect(url_for("operacao", tipo=tipo))
 
-        if tipo == "depositar" and conta_origem.depositar(valor):
-            flash(f"Depósito de R$ {valor:.2f} concluído!", "sucesso")
-        elif tipo == "sacar" and conta_origem.sacar(valor):
-            flash(f"Saque de R$ {valor:.2f} concluído!", "sucesso")
-        elif tipo == "transferir":
-            conta_destino = agencia_unica.buscar_conta(int(request.form["numero_destino"].strip()))
-            if conta_origem.transferir(conta_destino, valor):
-                flash("Transferência concluída!", "sucesso")
-            else:
-                flash("Falha na transferência. Verifique os saldos ou se a conta é a mesma.", "erro")
-        else:
-            flash("Operação falhou. Saldo insuficiente ou valor inválido.", "erro")
+        if tipo not in ("tarifa", "rendimento") and not validar_numero_decimal(valor_texto):
+            flash("Valor inválido!", "erro")
+            return redirect(url_for("operacao", tipo=tipo))
 
-        return redirect(url_for("index"))
+        valor = float(valor_texto.replace(",", ".")) if valor_texto else 0.0
+        sucesso = False
+
+        if tipo == "depositar":
+            sucesso = conta_origem.depositar(valor)
+            if sucesso:
+                flash(f"Depósito de R$ {valor:.2f} concluído!", "sucesso")
+
+        elif tipo == "sacar":
+            sucesso = conta_origem.sacar(valor)
+            if sucesso:
+                flash(f"Saque de R$ {valor:.2f} concluído!", "sucesso")
+
+        elif tipo == "transferir":
+            numero_destino = request.form.get("numero_destino", "").strip()
+            conta_destino, _ = buscar_conta_e_titular(numero_destino)
+            if not conta_destino:
+                flash("Conta de destino não encontrada!", "erro")
+                return redirect(url_for("operacao", tipo=tipo))
+
+            sucesso = conta_origem.transferir(valor, conta_destino)
+            if sucesso:
+                flash("Transferência concluída!", "sucesso")
+
+        elif tipo == "pix":
+            chave_destino = request.form.get("chave_destino", "").strip()
+            if isinstance(conta_origem, ContaCorrente):
+                sucesso = conta_origem.enviar_pix(valor, chave_destino)
+                if sucesso:
+                    flash(f"Pix de R$ {valor:.2f} enviado para {chave_destino}!", "sucesso")
+            else:
+                flash("Apenas Conta Corrente pode enviar Pix.", "erro")
+                return redirect(url_for("operacao", tipo=tipo))
+
+        elif tipo == "tarifa":
+            if isinstance(conta_origem, ContaCorrente):
+                conta_origem.cobrar_tarifa()
+                sucesso = True
+                flash(f"Tarifa mensal de R$ {conta_origem.tarifa_mensal:.2f} cobrada!", "sucesso")
+            else:
+                flash("Apenas Conta Corrente possui tarifa mensal.", "erro")
+                return redirect(url_for("operacao", tipo=tipo))
+
+        elif tipo == "rendimento":
+            if isinstance(conta_origem, ContaPoupanca):
+                rendimento = conta_origem.aplicar_rendimento()
+                sucesso = True
+                flash(f"Rendimento de R$ {rendimento:.2f} aplicado!", "sucesso")
+            else:
+                flash("Apenas Conta Poupança possui rendimento.", "erro")
+                return redirect(url_for("operacao", tipo=tipo))
+
+        if sucesso:
+            salvar_dados_json(ARQUIVO_JSON, [agencia_unica])
+            return redirect(url_for("index"))
+
+        flash("Operação falhou. Verifique saldo, limite ou dados informados.", "erro")
+        return redirect(url_for("operacao", tipo=tipo))
 
     return render_template("operacao.html", tipo=tipo)
 
-@app.route("/extrato/<int:numero>")
+
+@app.route("/extrato/<numero>")
 def extrato(numero):
-    conta = agencia_unica.buscar_conta(numero)
-    # Mostramos o extrato aproveitando o novo método exigido
-    historico = conta.exibir_historico_saldo() 
-    return render_template("extrato.html", conta=conta, historico=historico)
+    conta, cliente = buscar_conta_e_titular(numero)
+    if not conta:
+        flash("Conta não encontrada!", "erro")
+        return redirect(url_for("index"))
+
+    return render_template(
+        "extrato.html",
+        conta=conta,
+        cliente=cliente,
+        historico=conta.transacoes,
+    )
+
 
 if __name__ == "__main__":
     app.run(debug=True)

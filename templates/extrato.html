@@ -1,23 +1,55 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h2>Extrato da Conta Nº {{ conta.numero }} ({{ conta.tipo }})</h2>
-<p><strong>Titular:</strong> {{ conta.cliente.nome }} | <strong>CPF:</strong> {{ conta.cliente.cpf }}</p>
-<p><strong>Saldo Atual:</strong> R$ {{ "%.2f"|format(conta.saldo) }}</p>
+<div class="card-patrimonio" style="margin-bottom: 20px;">
+    <h3 style="margin: 0 0 8px 0;">Extrato — Conta {{ conta.tipo }} Nº {{ conta.numero }}</h3>
+    {% if cliente %}
+        <p style="margin: 4px 0;"><strong>Titular:</strong> {{ cliente.nome }} | <strong>CPF:</strong> {{ cliente.cpf }}</p>
+    {% endif %}
+    <p style="margin: 4px 0;"><strong>Agência:</strong> {{ conta.agencia.numero }} - {{ conta.agencia.nome }}</p>
+    <p style="margin: 4px 0; font-size: 18px;"><strong>Saldo Atual:</strong> R$ {{ "%.2f"|format(conta.saldo) }}</p>
 
-<hr style="border: 0; border-top: 1px solid #ddd; margin: 20px 0;">
+    {% if conta.tipo == "Corrente" %}
+        <p style="margin: 4px 0;">
+            <strong>Limite Cheque Especial:</strong> R$ {{ "%.2f"|format(conta.limite_cheque_especial) }} |
+            <strong>Tarifa Mensal:</strong> R$ {{ "%.2f"|format(conta.tarifa_mensal) }}
+        </p>
+        <p style="margin: 4px 0;">
+            <strong>Chaves Pix:</strong>
+            {% if conta.chaves_pix %}
+                {{ conta.chaves_pix | join(", ") }}
+            {% else %}
+                Nenhuma chave cadastrada
+            {% endif %}
+        </p>
+    {% else %}
+        <p style="margin: 4px 0;">
+            <strong>Taxa de Rendimento:</strong> {{ "%.2f"|format(conta.taxa_rendimento * 100) }}%
+        </p>
+    {% endif %}
+</div>
 
 <h3>Histórico de Transações</h3>
 {% if historico %}
-    <ul>
-        {% for item in historico %}
-            <li style="margin-bottom: 8px;">{{ item }}</li>
+    <table>
+        <tr>
+            <th>Data / Hora</th>
+            <th>Tipo</th>
+            <th>Valor</th>
+        </tr>
+        {% for tx in historico %}
+        <tr>
+            <td>{{ tx.data }}</td>
+            <td>{{ tx.tipo }}</td>
+            <td>R$ {{ "%.2f"|format(tx.valor) }}</td>
+        </tr>
         {% endfor %}
-    </ul>
+    </table>
 {% else %}
-    <p>Nenhuma transação registrada nesta conta.</p>
+    <p>Nenhuma transação registrada para esta conta.</p>
 {% endif %}
 
-<br>
-<a href="/" class="btn">Voltar ao Início</a>
+<div style="margin-top: 20px;">
+    <a href="/" class="btn btn-secundario">Voltar ao Início</a>
+</div>
 {% endblock %}

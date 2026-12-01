@@ -3,13 +3,21 @@
 {% block content %}
 <div class="card-patrimonio">
     <h3 style="margin: 0 0 5px 0;">{{ agencia.nome }} — Agência Nº {{ agencia.numero }}</h3>
+    <p style="margin: 0 0 5px 0; font-size: 14px;">{{ agencia.endereco }}</p>
     <p style="margin: 0; font-size: 18px;">
         <strong>Patrimônio Total da Agência:</strong> R$ {{ "%.2f"|format(agencia.calcular_patrimonio_total()) }}
     </p>
 </div>
 
 <h3>Contas Ativas na Agência</h3>
-{% if agencia.contas %}
+{% set ns = namespace(tem_conta=false) %}
+{% for cliente in agencia.clientes %}
+    {% if cliente.contas %}
+        {% set ns.tem_conta = true %}
+    {% endif %}
+{% endfor %}
+
+{% if ns.tem_conta %}
     <table>
         <tr>
             <th>Nº Conta</th>
@@ -19,17 +27,19 @@
             <th>Saldo</th>
             <th>Ações</th>
         </tr>
-        {% for conta in agencia.contas %}
-        <tr>
-            <td>{{ conta.numero }}</td>
-            <td>{{ conta.tipo }}</td>
-            <td>{{ conta.cliente.nome }}</td>
-            <td>{{ conta.cliente.cpf }}</td>
-            <td>R$ {{ "%.2f"|format(conta.saldo) }}</td>
-            <td>
-                <a href="/extrato/{{ conta.numero }}" class="btn btn-secundario">Ver Extrato</a>
-            </td>
-        </tr>
+        {% for cliente in agencia.clientes %}
+            {% for conta in cliente.contas %}
+            <tr>
+                <td>{{ conta.numero }}</td>
+                <td>{{ conta.tipo }}</td>
+                <td>{{ cliente.nome }}</td>
+                <td>{{ cliente.cpf }}</td>
+                <td>R$ {{ "%.2f"|format(conta.saldo) }}</td>
+                <td>
+                    <a href="/extrato/{{ conta.numero }}" class="btn btn-secundario">Ver Extrato</a>
+                </td>
+            </tr>
+            {% endfor %}
         {% endfor %}
     </table>
 {% else %}
@@ -43,14 +53,16 @@
             <th>Nome</th>
             <th>CPF</th>
             <th>Telefone</th>
-            <th>Salário</th>
+            <th>E-mail</th>
+            <th>Saldo Total</th>
         </tr>
         {% for cliente in clientes %}
         <tr>
             <td>{{ cliente.nome }}</td>
             <td>{{ cliente.cpf }}</td>
             <td>{{ cliente.telefone }}</td>
-            <td>R$ {{ "%.2f"|format(cliente.salario) }}</td>
+            <td>{{ cliente.email }}</td>
+            <td>R$ {{ "%.2f"|format(cliente.saldo_total()) }}</td>
         </tr>
         {% endfor %}
     </table>
