@@ -1,3 +1,4 @@
+from relatorio import Relatorio
 import os
 from flask import Flask, render_template, request, redirect, url_for, flash
 from banco import (
@@ -239,6 +240,51 @@ def extrato(numero):
         historico=conta.transacoes,
     )
 
+@app.route("/relatorios")
+def relatorios():
+    if not agencia_unica.clientes:
+        flash("Nenhum cliente cadastrado para gerar relatórios.", "erro")
+        return redirect(url_for("index"))
+
+    cpf_selecionado = request.args.get("cpf", "").strip()
+    cliente_selecionado = (
+        agencia_unica.buscar_cliente(cpf_selecionado)
+        if cpf_selecionado
+        else agencia_unica.clientes[0]
+    )
+    if not cliente_selecionado:
+        cliente_selecionado = agencia_unica.clientes[0]
+
+    relatorio = Relatorio(cliente_selecionado)
+
+    fig_pizza = relatorio.grafico_distribuicao_contas()
+    fig_barras = relatorio.grafico_movimentacao_mensal()
+    fig_linhas = relatorio.grafico_evolucao_temporal()
+
+    grafico_pizza_html = (
+        fig_pizza.to_html(full_html=False, include_plotlyjs="cdn")
+        if fig_pizza
+        else None
+    )
+    grafico_barras_html = (
+        fig_barras.to_html(full_html=False, include_plotlyjs=False)
+        if fig_barras
+        else None
+    )
+    grafico_linhas_html = (
+        fig_linhas.to_html(full_html=False, include_plotlyjs=False)
+        if fig_linhas
+        else None
+    )
+
+    return render_template(
+        "relatorios.html",
+        clientes=agencia_unica.clientes,
+        cliente_selecionado=cliente_selecionado,
+        grafico_pizza=grafico_pizza_html,
+        grafico_barras=grafico_barras_html,
+        grafico_linhas=grafico_linhas_html,
+    )
 
 if __name__ == "__main__":
     app.run(debug=True)

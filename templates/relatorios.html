@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2>Relatórios e Análise Gráfica</h2>
+
+<form method="GET" action="/relatorios" style="margin-bottom: 20px;">
+    <div class="form-group">
+        <label for="cpf">Selecione o Cliente:</label>
+        <select id="cpf" name="cpf" onchange="this.form.submit()">
+            {% for cliente in clientes %}
+                <option value="{{ cliente.cpf }}" {% if cliente.cpf == cliente_selecionado.cpf %}selected{% endif %}>
+                    {{ cliente.nome }} (CPF: {{ cliente.cpf }})
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+</form>
+
+<div class="card-patrimonio" style="margin-bottom: 20px;">
+    <h3 style="margin: 0 0 5px 0;">{{ cliente_selecionado.nome }}</h3>
+    <p style="margin: 0;">
+        <strong>Patrimônio Consolidado:</strong> R$ {{ "%.2f"|format(cliente_selecionado.saldo_total()) }}
+    </p>
+</div>
+
+<div style="margin-bottom: 30px;">
+    {% if grafico_pizza %}
+        {{ grafico_pizza | safe }}
+    {% else %}
+        <p>Sem saldo positivo distribuído entre contas para exibir o gráfico de pizza.</p>
+    {% endif %}
+</div>
+
+<div style="margin-bottom: 30px;">
+    {% if grafico_barras %}
+        {{ grafico_barras | safe }}
+    {% else %}
+        <p>Sem movimentações registadas para exibir o gráfico de barras mensal.</p>
+    {% endif %}
+</div>
+
+<div style="margin-bottom: 30px;">
+    {% if grafico_linhas %}
+        {{ grafico_linhas | safe }}
+    {% else %}
+        <p>Sem histórico temporal suficiente para exibir o gráfico de evolução do saldo.</p>
+    {% endif %}
+</div>
+{% endblock %}
