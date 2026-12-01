@@ -260,6 +260,7 @@ def relatorios():
     fig_pizza = relatorio.grafico_distribuicao_contas()
     fig_barras = relatorio.grafico_movimentacao_mensal()
     fig_linhas = relatorio.grafico_evolucao_temporal()
+    analise_ols = relatorio.analise_tendencia_ols()
 
     grafico_pizza_html = (
         fig_pizza.to_html(full_html=False, include_plotlyjs="cdn")
@@ -276,6 +277,11 @@ def relatorios():
         if fig_linhas
         else None
     )
+    grafico_tendencia_html = (
+        analise_ols["fig"].to_html(full_html=False, include_plotlyjs=False)
+        if analise_ols
+        else None
+    )
 
     return render_template(
         "relatorios.html",
@@ -284,7 +290,8 @@ def relatorios():
         grafico_pizza=grafico_pizza_html,
         grafico_barras=grafico_barras_html,
         grafico_linhas=grafico_linhas_html,
+        analise_ols=analise_ols,
+        grafico_tendencia=grafico_tendencia_html,
     )
-
 if __name__ == "__main__":
     app.run(debug=True)

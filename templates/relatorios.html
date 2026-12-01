@@ -35,7 +35,7 @@
     {% if grafico_barras %}
         {{ grafico_barras | safe }}
     {% else %}
-        <p>Sem movimentações registadas para exibir o gráfico de barras mensal.</p>
+        <p>Sem movimentações registradas para exibir o gráfico de barras mensal.</p>
     {% endif %}
 </div>
 
@@ -46,4 +46,27 @@
         <p>Sem histórico temporal suficiente para exibir o gráfico de evolução do saldo.</p>
     {% endif %}
 </div>
+
+<hr style="margin: 30px 0;">
+
+<h3>Análise de Tendência Financeira (Regressão Linear OLS)</h3>
+{% if analise_ols and grafico_tendencia %}
+    <div class="card-patrimonio" style="margin-bottom: 20px;">
+        <p style="margin: 0 0 6px 0; font-size: 16px;">
+            <strong>Diagnóstico:</strong> {{ analise_ols.classificacao }}
+        </p>
+        <p style="margin: 0 0 8px 0;">{{ analise_ols.descricao }}</p>
+        <p style="margin: 0; font-size: 14px;">
+            <strong>Coeficiente Angular (Inclinação):</strong> {{ "%.4f"|format(analise_ols.coeficiente_angular) }} |
+            <strong>Intercepto:</strong> R$ {{ "%.2f"|format(analise_ols.intercepto) }} |
+            <strong>R²:</strong> {{ "%.4f"|format(analise_ols.r_quadrado) }}
+        </p>
+    </div>
+
+    <div style="margin-bottom: 30px;">
+        {{ grafico_tendencia | safe }}
+    </div>
+{% else %}
+    <p>São necessárias pelo menos duas transações registradas para calcular a regressão linear.</p>
+{% endif %}
 {% endblock %}
